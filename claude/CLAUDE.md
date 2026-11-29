@@ -66,7 +66,7 @@ Completion notifications are not guaranteed to arrive — a known Claude Code li
 
 - Prefer foreground execution when the result informs your next step.
 - **Never end a turn with unwatched background work**: before ending, arm at least one wake mechanism sized to outlive the job — `Monitor` with `persistent: true` (or a timeout beyond the expected duration), a `ScheduleWakeup` fallback, or the `/loop` skill — and state how you will know it finished. "I'll wait for the notification" alone is not acceptable.
-- Send background shell output to a log file with an exit marker (`cmd > "$LOG" 2>&1; status=$?; echo "exit=$status" >> "$LOG"; exit "$status"`, with `$LOG` under the session scratchpad or a temp dir, never the repo working tree) rather than pipes, so output and exit status stay visible and failures keep their exit code.
+- Send background shell output to a log file with an exit marker (`cmd > "$LOG" 2>&1; rc=$?; echo "exit=$rc" >> "$LOG"; exit "$rc"`, with `$LOG` under the session scratchpad or a temp dir, never the repo working tree) rather than pipes, so output and exit status stay visible and failures keep their exit code. Never name the exit variable `status`: it is read-only in zsh.
 - Keep watch events coarse (milestones, errors, completion) — not per-line.
 - When work completes, verify the actual result (exit marker, output) before acting on or reporting it.
 

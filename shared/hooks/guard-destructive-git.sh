@@ -39,7 +39,36 @@ fi
 
 is_dangerous_git_command() {
   printf '%s\n' "$1" | grep -Eq \
-    'git[[:space:]]+(reset[[:space:]]+--hard|clean[[:space:]]+(-[[:alnum:]-]*[fF][[:alnum:]-]*([dDxX][[:alnum:]-]*)?|-[[:alnum:]-]*[dDxX][[:alnum:]-]*[fF][[:alnum:]-]*)|checkout[[:space:]]+--([[:space:]]|$)|restore([[:space:]]+(--source([=[:space:]])[^[:space:]]+|--worktree|[^[:space:]]+))*[[:space:]]+\.([[:space:]]|$)|branch[[:space:]]+-D([[:space:]]|$)|push[[:space:]].*(--force-with-lease|--force|-f)([[:space:]]|$))'
+    'git[[:space:]]+(reset[[:space:]]+--hard|clean[[:space:]]+(-[[:alnum:]-]*[fF][[:alnum:]-]*([dDxX][[:alnum:]-]*)?|-[[:alnum:]-]*[dDxX][[:alnum:]-]*[fF][[:alnum:]-]*)|checkout[[:space:]]+--([[:space:]]|$)|branch[[:space:]]+-D([[:space:]]|$)|push[[:space:]].*(--force-with-lease|--force|-f)([[:space:]]|$))'
+}
+
+# `git restore ... .` discards worktree changes unless it only touches the index.
+# Allowlist, not denylist: a segment passes only when every option is one of
+# --staged/-S/-q/--quiet/-- and --staged or -S is present. Any other option
+# (--worktree and its abbreviations like --work, -W, -s<rev>, --source, -p)
+# keeps the segment blocked, so this can never be weaker than blocking all.
+is_dangerous_restore_command() {
+  local segment token staged in_paths
+  local -a tokens
+  while IFS= read -r segment; do
+    printf '%s\n' "$segment" | grep -Eq '[[:space:]]\.([[:space:]]|$)' || continue
+    read -r -a tokens <<< "$segment"
+    staged=0
+    in_paths=0
+    for token in "${tokens[@]:2}"; do
+      if [ "$in_paths" = "1" ]; then
+        continue
+      fi
+      case "$token" in
+        --) in_paths=1 ;;
+        --staged|-S|-Sq|-qS) staged=1 ;;
+        -q|--quiet) ;;
+        -*) return 0 ;;
+      esac
+    done
+    [ "$staged" = "1" ] || return 0
+  done < <(printf '%s\n' "$1" | grep -oE 'git[[:space:]]+restore([[:space:]]+[^;&|[:space:]]+)*')
+  return 1
 }
 
 is_dangerous_rm_command() {
@@ -63,7 +92,7 @@ if is_dangerous_rm_command "$COMMAND"; then
   exit 2
 fi
 
-if ! is_dangerous_git_command "$COMMAND"; then
+if ! is_dangerous_git_command "$COMMAND" && ! is_dangerous_restore_command "$COMMAND"; then
   exit 0
 fi
 
