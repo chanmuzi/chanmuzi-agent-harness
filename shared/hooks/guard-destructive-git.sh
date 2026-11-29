@@ -39,7 +39,22 @@ fi
 
 is_dangerous_git_command() {
   printf '%s\n' "$1" | grep -Eq \
-    'git[[:space:]]+(reset[[:space:]]+--hard|clean[[:space:]]+(-[[:alnum:]-]*[fF][[:alnum:]-]*([dDxX][[:alnum:]-]*)?|-[[:alnum:]-]*[dDxX][[:alnum:]-]*[fF][[:alnum:]-]*)|checkout[[:space:]]+--([[:space:]]|$)|restore([[:space:]]+(--source([=[:space:]])[^[:space:]]+|--worktree|[^[:space:]]+))*[[:space:]]+\.([[:space:]]|$)|branch[[:space:]]+-D([[:space:]]|$)|push[[:space:]].*(--force-with-lease|--force|-f)([[:space:]]|$))'
+    'git[[:space:]]+(reset[[:space:]]+--hard|clean[[:space:]]+(-[[:alnum:]-]*[fF][[:alnum:]-]*([dDxX][[:alnum:]-]*)?|-[[:alnum:]-]*[dDxX][[:alnum:]-]*[fF][[:alnum:]-]*)|checkout[[:space:]]+--([[:space:]]|$)|branch[[:space:]]+-D([[:space:]]|$)|push[[:space:]].*(--force-with-lease|--force|-f)([[:space:]]|$))'
+}
+
+# `git restore ... .` discards worktree changes unless it only touches the
+# index: `--staged`/`-S` without `--worktree`/`-W` just unstages, which is safe.
+is_dangerous_restore_command() {
+  local segment
+  while IFS= read -r segment; do
+    printf '%s\n' "$segment" | grep -Eq '[[:space:]]\.([[:space:]]|$)' || continue
+    if printf '%s\n' "$segment" | grep -Eq '[[:space:]](--staged|-[[:alnum:]]*S[[:alnum:]]*)([[:space:]]|$)' \
+      && ! printf '%s\n' "$segment" | grep -Eq '[[:space:]](--worktree|-[[:alnum:]]*W[[:alnum:]]*)([[:space:]]|$)'; then
+      continue
+    fi
+    return 0
+  done < <(printf '%s\n' "$1" | grep -oE 'git[[:space:]]+restore([[:space:]]+[^;&|[:space:]]+)*')
+  return 1
 }
 
 is_dangerous_rm_command() {
@@ -63,7 +78,7 @@ if is_dangerous_rm_command "$COMMAND"; then
   exit 2
 fi
 
-if ! is_dangerous_git_command "$COMMAND"; then
+if ! is_dangerous_git_command "$COMMAND" && ! is_dangerous_restore_command "$COMMAND"; then
   exit 0
 fi
 
