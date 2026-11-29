@@ -75,16 +75,20 @@ is_dangerous_rm_command() {
   printf '%s\n' "$1" | grep -Eq '(^|[;&|[:space:]])rm[[:space:]]+-[[:alnum:]-]*[rR][[:alnum:]-]*[fF]?[[:space:]]+/([[:space:]]|$)'
 }
 
+# Exit 2 hands only stderr to the agent, so the reason must go there;
+# on stdout the agent sees "No stderr output" and retries blind.
 emit_block_message() {
   local command="$1"
   local status_lines="${2:-}"
 
-  printf 'BLOCKED: destructive command refused because the working tree is not clean.\n'
-  printf 'Command: %s\n' "$command"
-  if [ -n "$status_lines" ]; then
-    printf 'Uncommitted changes detected:\n%s\n' "$status_lines"
-  fi
-  printf 'Set ALLOW_DESTRUCTIVE=1 only after preserving state, enumerating what will be lost, and getting explicit user confirmation.\n'
+  {
+    printf 'BLOCKED: destructive command refused because the working tree is not clean.\n'
+    printf 'Command: %s\n' "$command"
+    if [ -n "$status_lines" ]; then
+      printf 'Uncommitted changes detected:\n%s\n' "$status_lines"
+    fi
+    printf 'Set ALLOW_DESTRUCTIVE=1 only after preserving state, enumerating what will be lost, and getting explicit user confirmation.\n'
+  } >&2
 }
 
 if is_dangerous_rm_command "$COMMAND"; then
