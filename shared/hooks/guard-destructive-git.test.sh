@@ -80,6 +80,17 @@ assert block "reset ${D}${D}hard"                "git reset ${D}${D}hard"
 assert block "push ${D}${D}force"                "git push ${D}${D}force origin main"
 assert allow "git status"                        "git status"
 
+# --- a block must explain itself on stderr (exit 2 forwards only stderr) ---
+BLOCK_ERR="$(printf '{"tool_name":"Bash","tool_input":{"command":"git reset %s%shard"}}' "$D" "$D" \
+  | bash "$HOOK" 2>&1 >/dev/null)"
+if printf '%s' "$BLOCK_ERR" | grep -q '^BLOCKED:'; then
+  PASS=$((PASS + 1))
+  printf '  ok   %-58s (%s)\n' "block reason is written to stderr" "stderr"
+else
+  FAIL=$((FAIL + 1))
+  printf 'FAIL   %-58s stderr was: %s\n' "block reason is written to stderr" "${BLOCK_ERR:-<empty>}"
+fi
+
 echo
 if [ "$FAIL" -eq 0 ]; then
   echo "All $PASS checks passed."
